@@ -1,5 +1,7 @@
 # Snowfall Card · 雪团和栗子的圣诞夜
 
+🎄 **在线体验（GitHub Pages）**：https://ruby898.github.io/snowfall-card/
+
 一个基于 **纯 WebGL2 程序化 3D 高斯泼溅（3D Gaussian Splatting）** 打造的可交互圣诞节电子贺卡。  
 零外部运行时依赖、零第三方 3D 引擎、零外部音频文件——所有 3D 场景几何、光影特效、圣诞音乐与交互音效全部由原生 JavaScript + WebGL2 + Web Audio API 实时生成，并可一键打包为单个独立的 `index.html` 直接分享或托管。
 
