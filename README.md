@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://ruby898.github.io/snowfall-card/">
-    <img src="./preview.png" width="760" alt="雪团和栗子的圣诞夜 3D 贺卡预览" />
+    <img src="./preview.jpg" width="760" alt="雪团和栗子的圣诞夜 3D 贺卡预览" />
   </a>
 </p>
 
