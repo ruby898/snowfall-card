@@ -110,18 +110,22 @@ function resize(){
  for(let ctx of [bg,fg])ctx.setTransform(D,0,0,D,0,0);
  const portrait=H>W*1.15;
  const reserved=H<520?30:portrait?max(38,H*.046):min(48,H*.055),area=H-reserved;
- baseScale=min(W/9.8,area/12.6);
+ baseScale=portrait?min(W/9.1,area/12.2):min(W/9.8,area/12.6);
  midY=area*.50;
  scale=baseScale*zoom;cx=W/2;cy=midY;
  let starTop=midY-3.55*baseScale;
  let pedestalBottom=midY+4.25*baseScale;
  let safeTop=portrait?56:20;
- fontSize=min(W*.128,area*.088,max(28,(starTop-safeTop)*.56));
+ fontSize=min(W*.13,area*.088,max(28,(starTop-safeTop)*.56));
  if(!portrait&&W<710)fontSize=min(fontSize,(W-210)/6.4);
- headingY=max(safeTop+fontSize*.52,starTop-max(fontSize*.85,min(68,(starTop-safeTop)*.46)));
+ headingY=portrait
+  ?max(safeTop+fontSize*.58,mix(safeTop+fontSize*.55,starTop-fontSize*.75,.48))
+  :max(safeTop+fontSize*.52,starTop-max(fontSize*.85,min(68,(starTop-safeTop)*.46)));
  main.style.setProperty('--type',fontSize+'px');
  main.style.setProperty('--heading',headingY+'px');
- let footY=pedestalBottom+max(28,min(68,(area-pedestalBottom)*.44));
+ let footY=portrait
+  ?mix(pedestalBottom+34,area-28,.54)
+  :pedestalBottom+max(28,min(68,(area-pedestalBottom)*.44));
  let foot=max(reserved+14,H-footY);
  main.style.setProperty('--foot',foot+'px');
  poster.style.width=poster.style.height=scale*8.8+'px';
