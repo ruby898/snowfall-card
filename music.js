@@ -146,12 +146,29 @@ function composeSong(songId){
  return [L,R];
 }
 
+function encodeWav(left,right,rate=24000){
+ const n=left.length,dataSize=n*4,buf=new ArrayBuffer(44+dataSize),v=new DataView(buf);
+ const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ str(0,'RIFF');v.setUint32(4,36+dataSize,true);str(8,'WAVE');
+ str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);
+ v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);
+ str(36,'data');v.setUint32(40,dataSize,true);
+ let off=44;
+ for(let i=0;i<n;i++){
+  let l=Math.max(-1,Math.min(1,left[i]*1.15)),r=Math.max(-1,Math.min(1,right[i]*1.15));
+  v.setInt16(off,l<0?l*32768:l*32767,true);off+=2;
+  v.setInt16(off,r<0?r*32768:r*32767,true);off+=2;
+ }
+ return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+
 function synthInWorker(songId){
  return new Promise(resolve=>{
   let worker,url;
   function finish(samples){
    worker?.terminate();if(url)URL.revokeObjectURL(url);
-   resolve(samples||composeSong(songId));
+   const pair=samples||composeSong(songId);
+   resolve(encodeWav(pair[0],pair[1],24000));
   }
   try{
    const script='const composeSong='+composeSong.toString()+';const data=composeSong('+songId+');postMessage(data,data.map(a=>a.buffer));';
@@ -161,16 +178,31 @@ function synthInWorker(songId){
  });
 }
 
+// HTML5 <audio> plays through the media channel on iOS even when the hardware mute switch is on!
+const player=new Audio();
+player.loop=true;player.playsInline=true;player.preload='auto';player.volume=.88;
+const wavUrls=[null,null];
 const songCache=[synthInWorker(0),null];
+songCache[0].then(u=>{wavUrls[0]=u;if(!player.src&&songIndex===0)player.src=u;});
+
 const audioBtn=document.getElementById('audio'),nextSongBtn=document.getElementById('next-song');
-let ctx,master,source,songStart=0,playing=false,muted=false,songIndex=0;
+let ctx,master,source=player,songStart=0,playing=false,muted=false,songIndex=0,unlocked=false;
 
 function ensureAudio(){
- if(!ctx){
-  ctx=new AudioContext();
+ if(navigator.audioSession){try{navigator.audioSession.type='playback'}catch{}}
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!ctx&&AC){
+  ctx=new AC();
   master=ctx.createGain();
-  master.gain.value=0;
+  master.gain.value=.88;
   master.connect(ctx.destination);
+ }
+ if(ctx&&!unlocked){
+  unlocked=true;
+  try{
+   const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();
+   s.buffer=b;s.connect(ctx.destination);s.start(0);
+  }catch{}
  }
 }
 
@@ -178,14 +210,18 @@ function playTrack(idx){
  songIndex=idx;
  if(!songCache[idx])songCache[idx]=synthInWorker(idx);
  ensureAudio();
- songCache[idx].then(([left,right])=>{
-  if(songIndex!==idx)return;
-  if(source){try{source.stop();source.disconnect()}catch{}}
-  let loop=ctx.createBuffer(2,left.length,24000);
-  loop.copyToChannel(left,0);loop.copyToChannel(right,1);
-  source=ctx.createBufferSource();source.buffer=loop;source.loop=true;
-  source.connect(master);songStart=ctx.currentTime;source.start();
- });
+ if(wavUrls[idx]){
+  if(player.src!==wavUrls[idx])player.src=wavUrls[idx];
+  player.currentTime=0;
+  if(playing)player.play().catch(()=>{});
+ }else{
+  songCache[idx].then(u=>{
+   wavUrls[idx]=u;
+   if(songIndex!==idx)return;
+   player.src=u;
+   if(playing)player.play().catch(()=>{});
+  });
+ }
  if(nextSongBtn){
   nextSongBtn.title='切换曲目（当前：'+SONGS[idx].name+'）';
   nextSongBtn.setAttribute('aria-label',nextSongBtn.title);
@@ -193,14 +229,26 @@ function playTrack(idx){
 }
 
 function setSound(on){
+ playing=on;
  if(on){
   ensureAudio();
-  if(!source)playTrack(songIndex);
-  ctx.resume().catch(()=>setSound(false));
+  if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});
+  if(master)master.gain.setTargetAtTime(.88,ctx.currentTime,.06);
+  if(wavUrls[songIndex]){
+   if(player.src!==wavUrls[songIndex])player.src=wavUrls[songIndex];
+   const p=player.play();
+   if(p)p.catch(()=>{});
+  }else{
+   // Synchronously unlock <audio> inside user gesture, then start real track once ready
+   player.src='data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+   player.play().catch(()=>{});
+   playTrack(songIndex);
+  }
+  songStart=ctx?ctx.currentTime:performance.now()/1000;
+ }else{
+  player.pause();
+  if(ctx&&master)master.gain.setTargetAtTime(0,ctx.currentTime,.06);
  }
- if(!ctx)return;
- master.gain.setTargetAtTime(on?.88:0,ctx.currentTime,.08);
- playing=on;
  audioBtn.setAttribute('aria-pressed',String(on));
  audioBtn.title=on?'关闭音乐（'+SONGS[songIndex].name+'）':'播放圣诞音乐';
  audioBtn.setAttribute('aria-label',audioBtn.title);
@@ -210,12 +258,10 @@ audioBtn.onclick=()=>{muted=playing;setSound(!playing)};
 if(nextSongBtn){
  nextSongBtn.onclick=()=>{
   const next=(songIndex+1)%SONGS.length;
+  muted=false;
+  playing=true;
   playTrack(next);
-  if(!playing){muted=false;setSound(true)}
-  else{
-   audioBtn.title='关闭音乐（'+SONGS[next].name+'）';
-   audioBtn.setAttribute('aria-label',audioBtn.title);
-  }
+  setSound(true);
   sfxStar();
  };
 }
@@ -223,6 +269,7 @@ if(nextSongBtn){
 // Interactive festive sound effects
 function tone(midi,delay,dur,vol,type='sine'){
  if(!ctx||!playing)return;
+ if(ctx.state==='suspended')ctx.resume().catch(()=>{});
  let osc=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay;
  osc.type=type;
  osc.frequency.value=440*2**((midi-69)/12);
@@ -250,5 +297,11 @@ function sfxSky(){
 }
 
 document.addEventListener('visibilitychange',()=>{
- if(ctx){if(document.hidden)ctx.suspend();else if(playing)ctx.resume()}
+ if(document.hidden){
+  player.pause();
+  if(ctx)ctx.suspend();
+ }else if(playing){
+  if(ctx)ctx.resume().catch(()=>{});
+  player.play().catch(()=>{});
+ }
 });

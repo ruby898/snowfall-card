@@ -361,7 +361,7 @@ function frame(ms){
   // Smooth zoom + subtle breathing with music
   let desiredZoom=targetZoom;
   if(!reduced&&age>=OPENING){
-   let clock=playing&&source?ctx.currentTime-songStart:now;
+   let clock=playing&&ctx?ctx.currentTime-songStart:now;
    desiredZoom+=.008*sin(TAU*clock/3.52);
   }
   let nextZoom=mix(zoom,desiredZoom,1-exp(-dt*10));
