@@ -87,6 +87,28 @@ node build.mjs
 
 ---
 
+## 关于作者
+
+由 **Ruby（Ruby的AI实录）** 开发维护，记录真实用 AI 推进产品、独立开发与自媒体工作流的实践过程。
+
+* **个人主站**：[ruby.ertingbuxu.com](https://ruby.ertingbuxu.com)（完整文章归档与作品集）
+* **使用交流**：定制贺卡、二开或遇到问题，欢迎扫码加微信备注「圣诞贺卡」交流
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./assets/qr-gongzhonghao.png" width="200" alt="公众号：Ruby的AI实录" /><br />
+      <sub><b>公众号：Ruby的AI实录</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./assets/qr-wechat.png" width="200" alt="个人微信" /><br />
+      <sub><b>个人微信</b></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 致谢与许可
 
 * 标题字体 **Great Vibes** 遵循 [SIL Open Font License 1.1](./OFL.txt)。
